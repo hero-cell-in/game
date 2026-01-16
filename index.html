@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Infinite Runner</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #f7f7f7; font-family: sans-serif; }
+        canvas { display: block; background: #fff; border-bottom: 2px solid #555; }
+        .info { position: absolute; top: 10px; left: 10px; color: #333; }
+    </style>
+</head>
+<body>
+    <div class="info">Space — Jump, Down Arrow — Duck</div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = 400;
+
+// Game variables
+let score = 0;
+let gameSpeed = 5;
+let isGameOver = false;
+
+const player = {
+    x: 50,
+    y: canvas.height - 60,
+    width: 40,
+    height: 60,
+    color: '#333',
+    dy: 0,
+    jumpForce: 12,
+    gravity: 0.6,
+    isGrounded: false,
+    isDucking: false,
+    
+    draw() {
+        ctx.fillStyle = this.color;
+        if (this.isDucking && this.isGrounded) {
+            // Draw ducking character
+            ctx.fillRect(this.x, this.y + 30, this.width + 10, this.height - 30);
+        } else {
+            // Draw standing character
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+        }
+    },
+
+    update() {
+        // Jump and gravity logic
+        if (!this.isGrounded) {
+            this.dy += this.gravity;
+            this.y += this.dy;
+        }
+
+        // Ground collision
+        if (this.y + this.height > canvas.height) {
+            this.y = canvas.height - this.height;
+            this.dy = 0;
+            this.isGrounded = true;
+        } else {
+            this.isGrounded = false;
+        }
+        this.draw();
+    }
+};
+
+const obstacles = [];
+
+function spawnObstacle() {
+    const type = Math.random();
+    let obstacle;
+
+    if (type < 0.7) {
+        // Ground obstacle (must jump over)
+        obstacle = {
+            x: canvas.width,
+            y: canvas.height - 40,
+            width: 30,
+            height: 40,
+            color: '#ff4d4d',
+            type: 'ground'
+        };
+    } else {
+        // Air obstacle (must duck under)
+        obstacle = {
+            x: canvas.width,
+            y: canvas.height - 80,
+            width: 40,
+            height: 30,
+            color: '#4d79ff',
+            type: 'air'
+        };
+    }
+    obstacles.push(obstacle);
+}
+
+function handleObstacles() {
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        obstacles[i].x -= gameSpeed;
+        
+        ctx.fillStyle = obstacles[i].color;
+        ctx.fillRect(obstacles[i].x, obstacles[i].y, obstacles[i].width, obstacles[i].height);
+
+        // Collision detection
+        const p = player;
+        const o = obstacles[i];
+        
+        const playerActualY = p.isDucking ? p.y + 30 : p.y;
+        const playerActualHeight = p.isDucking ? p.height - 30 : p.height;
+
+        if (p.x < o.x + o.width &&
+            p.x + p.width > o.x &&
+            playerActualY < o.y + o.height &&
+            playerActualY + playerActualHeight > o.y) {
+            isGameOver = true;
+        }
+
+        // Remove obstacles that moved off-screen
+        if (obstacles[i].x + obstacles[i].width < 0) {
+            obstacles.splice(i, 1);
+            score++;
+            if (score % 5 === 0) gameSpeed += 0.2; // Increase speed
+        }
+    }
+}
+
+function animate() {
+    if (isGameOver) {
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'white';
+        ctx.font = '30px Arial';
+        ctx.fillText('GAME OVER! Score: ' + score, canvas.width/2 - 150, canvas.height/2);
+        ctx.font = '20px Arial';
+        ctx.fillText('Press F5 to restart', canvas.width/2 - 80, canvas.height/2 + 40);
+        return;
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    player.update();
+    handleObstacles();
+
+    // Draw score
+    ctx.fillStyle = '#333';
+    ctx.font = '20px Arial';
+    ctx.fillText(`Score: ${score}`, canvas.width - 120, 30);
+
+    requestAnimationFrame(animate);
+}
+
+// Controls
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && player.isGrounded) {
+        player.dy = -player.jumpForce;
+        player.isGrounded = false;
+    }
+    if (e.code === 'ArrowDown') {
+        player.isDucking = true;
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowDown') {
+        player.isDucking = false;
+    }
+});
+
+// Spawn obstacles every 1 - 2 seconds
+function nextSpawn() {
+    if (!isGameOver) {
+        spawnObstacle();
+        setTimeout(nextSpawn, Math.random() * (2000 - 1000) + 1000);
+    }
+}
+
+nextSpawn();
+animate();
+</script>
+</body>
+</html>
